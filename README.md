@@ -1,6 +1,6 @@
-# MiniSysY
+# MiniSysY · A SysY compiler for ARM
 
-English · [简体中文](README.zh-CN.md)
+English · [简体中文](README.zh-CN.md) · [EvanYangX/sysy-compiler](https://github.com/EvanYangX/sysy-compiler)
 
 MiniSysY is a C++17 teaching compiler for a subset of SysY. It translates integer expressions, arrays, branches, loops and function calls into **three-address code (TAC)** or **32-bit ARM assembly**. You can inspect both outputs for the same program.
 
@@ -20,9 +20,11 @@ The [visitor](src/frontend/translation/generate_ir.cpp) walks the parse tree pro
 
 ## Build and check
 
-Run these commands from the repository root on Ubuntu 22.04. The [Make target](tools/sysy.mk) uses the checked-in parser and the system ANTLR4 C++ runtime. This path was tested with GCC 11 and runtime 4.9.
+On Ubuntu 22.04, clone the repository and run the example check. The [Make target](tools/sysy.mk) uses the checked-in parser and the system ANTLR4 C++ runtime. This path was tested with GCC 11 and runtime 4.9.
 
 ```sh
+git clone https://github.com/EvanYangX/sysy-compiler.git
+cd sysy-compiler
 sudo apt install g++ make libantlr4-runtime-dev
 make -f tools/sysy.mk -j4 check
 ```

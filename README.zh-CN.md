@@ -1,6 +1,6 @@
-# MiniSysY
+# MiniSysY · 面向 ARM 的 SysY 编译器
 
-[English](README.md) · 简体中文
+[English](README.md) · 简体中文 · [EvanYangX/sysy-compiler](https://github.com/EvanYangX/sysy-compiler)
 
 MiniSysY 是一个用 C++17 编写的教学编译器，支持 SysY 的整数表达式、数组、条件分支、循环和函数调用。对同一段程序，可以分别查看前端生成的**三地址码（TAC）**和后端生成的 **32 位 ARM 汇编**。
 
@@ -20,9 +20,11 @@ ANTLR4 根据 [SysY 语法](src/frontend/parser/SysY.g4)解析源码。[前端](
 
 ## 构建与验证
 
-在 Ubuntu 22.04 上，从仓库根目录运行以下命令。[Make 构建脚本](tools/sysy.mk)直接编译仓库中已有的解析器，并链接系统提供的 ANTLR4 C++ 运行库。此路径已在 GCC 11 和运行库 4.9 上验证。
+在 Ubuntu 22.04 上，克隆仓库并运行示例检查。[Make 构建脚本](tools/sysy.mk)直接编译仓库中已有的解析器，并链接系统提供的 ANTLR4 C++ 运行库。此路径已在 GCC 11 和运行库 4.9 上验证。
 
 ```sh
+git clone https://github.com/EvanYangX/sysy-compiler.git
+cd sysy-compiler
 sudo apt install g++ make libantlr4-runtime-dev
 make -f tools/sysy.mk -j4 check
 ```
