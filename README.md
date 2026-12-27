@@ -1,115 +1,79 @@
-# SycCompiler
+# MiniSysY
 
-## 项目环境
+English · [简体中文](README.zh-CN.md)
 
-1. `Java`: 用于运行 Antlr 软件包 
-2. `CMake`: 本项目使用 cmake 进行构建
+MiniSysY is a C++17 teaching compiler for a subset of SysY. It translates integer expressions, arrays, branches, loops and function calls into **three-address code (TAC)** or **32-bit ARM assembly**. You can inspect both outputs for the same program.
 
-## 项目构建
+## From source to ARM
 
-语法文件`*.g4`位于`src/frontend/parser`路径，编译器代码文件位于`src/`路径下
-（由于第一次编译需要编译 antlr 库，可能会比较耗时）。
-
-```shell
-mkdir build && cd build
-cmake ..
-make
+```mermaid
+flowchart LR
+    src["SysY source"] --> parser["ANTLR4 parser"]
+    parser --> visitor["Semantic analysis"]
+    visitor --> tac["TAC"]
+    tac -->|"-T"| dump["TAC listing"]
+    tac --> cfg["Control flow and liveness"]
+    cfg -->|"-S"| arm["ARM assembly"]
 ```
 
-在开发过程中你可能想单独更新语法规则文件，在`build`文件夹下运行`make update_antlr`即可。
+The [visitor](src/frontend/translation/generate_ir.cpp) walks the parse tree produced by the [SysY grammar](src/frontend/parser/SysY.g4) and generates TAC. For each function, the [ARM backend](src/backend/asm/arm_md.cpp) builds a [control-flow graph](src/frontend/tac/flow_graph.cpp). It uses [liveness information](src/frontend/tac/dataflow.cpp) to decide which values to keep in registers and which to save on the stack.
 
-## 运行
+## Build and check
 
-通过`make`，本项目会在build目录下生成一个可执行文件。
+Run these commands from the repository root on Ubuntu 22.04. The [Make target](tools/sysy.mk) uses the checked-in parser and the system ANTLR4 C++ runtime. This path was tested with GCC 11 and runtime 4.9.
 
-在项目的根目录下输入
-```shell
-./build/SysY testcase.c
+```sh
+sudo apt install g++ make libantlr4-runtime-dev
+make -f tools/sysy.mk -j4 check
 ```
 
-即可在控制台看到输出的汇编
+This builds `build/SysY` and compiles [`examples/add.sy`](examples/add.sy) twice. The check looks for integer addition and a call in the TAC, then a branch to `add` in the assembly. To try another program, replace the input path in these commands. The [driver](src/main.cpp) expects the arguments in this order and writes to the specified files.
 
-## 项目结构
-```
-├── 3rdparty        # 第三方库
-│   ├── hash.hpp
-│   ├── hash_fun.hpp
-│   ├── hash_iterator.hpp
-│   ├── hash_map.hpp
-│   ├── hash_table.hpp
-│   ├── list.hpp
-│   ├── map.hpp
-│   ├── set.hpp
-│   ├── stack.hpp
-│   └── vector.hpp
-├── backend         # 后端，生成汇编
-│   └── asm
-│       ├── arm_frame_manager.cpp
-│       ├── arm_frame_manager.hpp
-│       ├── arm_md.cpp
-│       ├── arm_md.hpp
-│       ├── mach_desc.hpp
-│       ├── offset_counter.cpp
-│       └── offset_counter.hpp
-├── config.hpp
-├── define.hpp
-├── error.cpp
-├── error.hpp
-├── errorbuf.hpp
-├── frontend        # 前端，生成三地址码
-│   ├── parser      # 基于Antlr词法分析和语法分析
-│   │   ├── SysY.g4
-│   │   ├── SysY.interp
-│   │   ├── SysY.tokens
-│   │   ├── SysYBaseVisitor.cpp
-│   │   ├── SysYBaseVisitor.h
-│   │   ├── SysYLexer.cpp
-│   │   ├── SysYLexer.h
-│   │   ├── SysYLexer.interp
-│   │   ├── SysYLexer.tokens
-│   │   ├── SysYParser.cpp
-│   │   ├── SysYParser.h
-│   │   ├── SysYVisitor.cpp
-│   │   └── SysYVisitor.h
-│   ├── scope       # 作用域
-│   │   ├── func_scope.cpp
-│   │   ├── global_scope.cpp
-│   │   ├── local_scope.cpp
-│   │   ├── scope.cpp
-│   │   ├── scope.hpp
-│   │   ├── scope_stack.cpp
-│   │   └── scope_stack.hpp
-│   ├── symb        # 符号表
-│   │   ├── arrayvariable.cpp
-│   │   ├── function.cpp
-│   │   ├── symbol.cpp
-│   │   ├── symbol.hpp
-│   │   └── variable.cpp
-│   ├── tac         # 中间IR——三地址码
-│   │   ├── dataflow.cpp
-│   │   ├── flow_graph.cpp
-│   │   ├── flow_graph.hpp
-│   │   ├── tac.cpp
-│   │   ├── tac.hpp
-│   │   ├── trans_helper.cpp
-│   │   └── trans_helper.hpp
-│   ├── translation     # 遍历语法分析树生成IR
-│   │   ├── generate_ir.cpp
-│   │   └── generate_ir.hpp
-│   └── type            # 类型
-│       ├── array_type.cpp
-│       ├── base_type.cpp
-│       ├── func_type.cpp
-│       ├── type.cpp
-│       └── type.hpp
-├── location.hpp
-├── main.cpp
-├── misc.cpp
-├── optimizer           #中端优化
-│   ├── optimizer.cpp
-│   ├── ssa.cpp
-│   └── ssa.hpp
-├── options.cpp
-└── options.hpp
+```sh
+./build/SysY -T -o build/add.tac examples/add.sy
+./build/SysY -S -o build/add.s examples/add.sy
 ```
 
+## Follow a function call
+
+In the example, `main` calls `add(19, 23)`. The first two arguments arrive in `a1` and `a2`. The callee computes the sum in `v1` and returns it in `a1`. Here are excerpts from the generated files.
+
+| Source | TAC | ARM |
+| --- | --- | --- |
+| `a + b` | `T2 <- (T0 + T1)` | `add v1, a1, a2` |
+| `return a + b;` | `return T2` | `mov a1, v1` |
+| `add(19, 23)` | `T6 = CALL add` | `bl add` |
+
+With Clang installed, you can also assemble the output into an ARM object file.
+
+```sh
+clang --target=armv7-linux-gnueabihf -c build/add.s -o build/add.o
+```
+
+## Scope and limitations
+
+- The check covers code generation for one example. It does not link or run an ARM program. The [original project report](docs/实验总结.md) records 103 passing SysY 2021 functional tests. That suite is absent from the repository.
+- The `-T` listing can repeat later functions, including `main` in this example. Both the driver and [`Piece::dump`](src/frontend/tac/tac.cpp) traverse the remaining functions.
+- The [SSA implementation](src/optimizer/ssa.cpp) is experimental. The driver accepts a trailing `-O2` argument but does not use it to select an optimization level.
+
+<details>
+<summary>Regenerate the parser with the original CMake build</summary>
+
+For changes to `SysY.g4`, use [CMake](CMakeLists.txt) 3.10 or newer, a C++17 compiler, Java and `libgc-dev`. Supply these two dependencies locally under the ignored `third_party/` directory.
+
+- `third_party/antlr-4.8-complete.jar`
+- `third_party/antlr4-runtime/` containing the ANTLR 4.8 C++ runtime sources, with `antlr4-runtime.h` and the `atn/` directory directly inside.
+
+```sh
+mkdir -p build/cmake
+cd build/cmake
+cmake ../..
+cmake --build . --target update_antlr
+cmake --build .
+```
+
+Configuration also regenerates files in `src/frontend/parser/`. Review the generated changes before committing.
+
+</details>
+
+[Original project notes (Chinese)](docs/) · [MIT license](LICENSE)
